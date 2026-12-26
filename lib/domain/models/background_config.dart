@@ -17,6 +17,25 @@ enum BackgroundType {
   }
 }
 
+enum BackgroundPatternType {
+  none('None'),
+  grid('Studio Grid'),
+  dots('Dot Matrix'),
+  diagonal('Diagonal'),
+  scanlines('Scanlines'),
+  noise('Film Grain');
+
+  final String label;
+  const BackgroundPatternType(this.label);
+
+  static BackgroundPatternType fromName(String? name) {
+    for (final v in values) {
+      if (v.name == name) return v;
+    }
+    return BackgroundPatternType.none;
+  }
+}
+
 enum ImageFitMode {
   cover('Fill'),
   contain('Fit');
@@ -37,6 +56,8 @@ class BackgroundConfig {
   final int solidColorValue;
   final List<int> gradientColors;
   final double gradientAngleDeg;
+  final bool animatedGradient;
+  final double gradientSpeed;
   final double radialCenterX;
   final double radialCenterY;
   final String? imagePath;
@@ -46,12 +67,18 @@ class BackgroundConfig {
   final double imageOffsetY;
   final int overlayColorValue;
   final double overlayOpacity;
+  final BackgroundPatternType patternType;
+  final double patternOpacity;
+  final int patternColorValue;
+  final double patternScale;
 
   const BackgroundConfig({
     this.type = BackgroundType.linearGradient,
     this.solidColorValue = 0xFF0E0E14,
     this.gradientColors = const [0xFF0F0C1D, 0xFF1A1132, 0xFF0A0A0F],
     this.gradientAngleDeg = 135.0,
+    this.animatedGradient = false,
+    this.gradientSpeed = 1.0,
     this.radialCenterX = 0.5,
     this.radialCenterY = 0.45,
     this.imagePath,
@@ -61,6 +88,10 @@ class BackgroundConfig {
     this.imageOffsetY = 0.0,
     this.overlayColorValue = 0xFF000000,
     this.overlayOpacity = 0.35,
+    this.patternType = BackgroundPatternType.none,
+    this.patternOpacity = 0.14,
+    this.patternColorValue = 0xFFFFFFFF,
+    this.patternScale = 1.0,
   });
 
   BackgroundConfig copyWith({
@@ -68,6 +99,8 @@ class BackgroundConfig {
     int? solidColorValue,
     List<int>? gradientColors,
     double? gradientAngleDeg,
+    bool? animatedGradient,
+    double? gradientSpeed,
     double? radialCenterX,
     double? radialCenterY,
     String? imagePath,
@@ -78,6 +111,10 @@ class BackgroundConfig {
     double? imageOffsetY,
     int? overlayColorValue,
     double? overlayOpacity,
+    BackgroundPatternType? patternType,
+    double? patternOpacity,
+    int? patternColorValue,
+    double? patternScale,
   }) {
     final safeColors = (gradientColors ?? this.gradientColors);
     return BackgroundConfig(
@@ -87,6 +124,8 @@ class BackgroundConfig {
           ? safeColors
           : const [0xFF0F0C1D, 0xFF1A1132],
       gradientAngleDeg: (gradientAngleDeg ?? this.gradientAngleDeg) % 360.0,
+      animatedGradient: animatedGradient ?? this.animatedGradient,
+      gradientSpeed: (gradientSpeed ?? this.gradientSpeed).clamp(0.2, 3.0),
       radialCenterX: (radialCenterX ?? this.radialCenterX).clamp(0.0, 1.0),
       radialCenterY: (radialCenterY ?? this.radialCenterY).clamp(0.0, 1.0),
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
@@ -97,6 +136,10 @@ class BackgroundConfig {
       overlayColorValue: overlayColorValue ?? this.overlayColorValue,
       overlayOpacity:
           (overlayOpacity ?? this.overlayOpacity).clamp(0.0, 0.9),
+      patternType: patternType ?? this.patternType,
+      patternOpacity: (patternOpacity ?? this.patternOpacity).clamp(0.0, 0.8),
+      patternColorValue: patternColorValue ?? this.patternColorValue,
+      patternScale: (patternScale ?? this.patternScale).clamp(0.4, 3.0),
     );
   }
 
@@ -105,6 +148,8 @@ class BackgroundConfig {
         'solidColorValue': solidColorValue,
         'gradientColors': gradientColors,
         'gradientAngleDeg': gradientAngleDeg,
+        'animatedGradient': animatedGradient,
+        'gradientSpeed': gradientSpeed,
         'radialCenterX': radialCenterX,
         'radialCenterY': radialCenterY,
         'imagePath': imagePath,
@@ -114,6 +159,10 @@ class BackgroundConfig {
         'imageOffsetY': imageOffsetY,
         'overlayColorValue': overlayColorValue,
         'overlayOpacity': overlayOpacity,
+        'patternType': patternType.name,
+        'patternOpacity': patternOpacity,
+        'patternColorValue': patternColorValue,
+        'patternScale': patternScale,
       };
 
   factory BackgroundConfig.fromJson(Map<String, dynamic>? json) {
@@ -132,6 +181,9 @@ class BackgroundConfig {
       gradientColors: parsedColors,
       gradientAngleDeg:
           ((json['gradientAngleDeg'] as num?)?.toDouble() ?? 135.0) % 360.0,
+      animatedGradient: (json['animatedGradient'] as bool?) ?? false,
+      gradientSpeed:
+          ((json['gradientSpeed'] as num?)?.toDouble() ?? 1.0).clamp(0.2, 3.0),
       radialCenterX: ((json['radialCenterX'] as num?)?.toDouble() ?? 0.5)
           .clamp(0.0, 1.0),
       radialCenterY: ((json['radialCenterY'] as num?)?.toDouble() ?? 0.45)
@@ -147,6 +199,12 @@ class BackgroundConfig {
       overlayColorValue: (json['overlayColorValue'] as int?) ?? 0xFF000000,
       overlayOpacity: ((json['overlayOpacity'] as num?)?.toDouble() ?? 0.35)
           .clamp(0.0, 0.9),
+      patternType: BackgroundPatternType.fromName(json['patternType'] as String?),
+      patternOpacity: ((json['patternOpacity'] as num?)?.toDouble() ?? 0.14)
+          .clamp(0.0, 0.8),
+      patternColorValue: (json['patternColorValue'] as int?) ?? 0xFFFFFFFF,
+      patternScale:
+          ((json['patternScale'] as num?)?.toDouble() ?? 1.0).clamp(0.4, 3.0),
     );
   }
 
@@ -157,6 +215,8 @@ class BackgroundConfig {
         other.solidColorValue == solidColorValue &&
         listEquals(other.gradientColors, gradientColors) &&
         other.gradientAngleDeg == gradientAngleDeg &&
+        other.animatedGradient == animatedGradient &&
+        other.gradientSpeed == gradientSpeed &&
         other.radialCenterX == radialCenterX &&
         other.radialCenterY == radialCenterY &&
         other.imagePath == imagePath &&
@@ -165,15 +225,21 @@ class BackgroundConfig {
         other.imageOffsetX == imageOffsetX &&
         other.imageOffsetY == imageOffsetY &&
         other.overlayColorValue == overlayColorValue &&
-        other.overlayOpacity == overlayOpacity;
+        other.overlayOpacity == overlayOpacity &&
+        other.patternType == patternType &&
+        other.patternOpacity == patternOpacity &&
+        other.patternColorValue == patternColorValue &&
+        other.patternScale == patternScale;
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
         type,
         solidColorValue,
         Object.hashAll(gradientColors),
         gradientAngleDeg,
+        animatedGradient,
+        gradientSpeed,
         radialCenterX,
         radialCenterY,
         imagePath,
@@ -183,5 +249,9 @@ class BackgroundConfig {
         imageOffsetY,
         overlayColorValue,
         overlayOpacity,
-      );
+        patternType,
+        patternOpacity,
+        patternColorValue,
+        patternScale,
+      ]);
 }

@@ -1,5 +1,6 @@
 import 'package:typemotion/domain/models/animation_preset.dart';
 import 'package:typemotion/domain/models/background_config.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
 import 'package:typemotion/domain/models/text_layer.dart';
 import 'package:typemotion/domain/models/timing_config.dart';
 
@@ -27,6 +28,7 @@ class TemplateItem {
   final AnimationConfig animation;
   final BackgroundConfig background;
   final TimingConfig timing;
+  final List<CompositionLayer> extraNodes;
 
   const TemplateItem({
     required this.id,
@@ -39,5 +41,6 @@ class TemplateItem {
     required this.animation,
     required this.background,
     required this.timing,
+    this.extraNodes = const [],
   });
 }

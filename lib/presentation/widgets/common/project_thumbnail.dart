@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:typemotion/domain/engine/composition_renderer.dart';
+import 'package:typemotion/domain/engine/svg_validator.dart';
 import 'package:typemotion/domain/models/project.dart';
 
 /// Lightweight deterministic thumbnail preview of a Project or Template.
@@ -25,58 +26,114 @@ class ProjectThumbnail extends StatefulWidget {
 
 class _ProjectThumbnailState extends State<ProjectThumbnail> {
   Map<String, ui.Image> _images = {};
-  String? _loadedPath;
+  Map<String, CachedSvgPicture> _svgs = {};
+  String _signature = '';
 
   @override
   void initState() {
     super.initState();
-    _loadBgImageIfNeeded();
+    _loadAssetsIfNeeded();
   }
 
   @override
   void didUpdateWidget(covariant ProjectThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.project.background.imagePath !=
-        widget.project.background.imagePath) {
-      _loadBgImageIfNeeded();
+    if (_computeSig(widget.project) != _signature) {
+      _loadAssetsIfNeeded();
     }
   }
 
-  Future<void> _loadBgImageIfNeeded() async {
-    final path = widget.project.background.imagePath;
-    if (path == _loadedPath) return;
-    _loadedPath = path;
-    if (path == null || path.isEmpty) {
-      _disposeImages();
-      if (mounted) setState(() => _images = {});
+  String _computeSig(Project p) {
+    final parts = <String>[p.background.imagePath ?? ''];
+    for (final n in p.nodes) {
+      if (n.imageData?.imagePath != null) parts.add(n.imageData!.imagePath!);
+      if (n.svgData != null) {
+        parts.add(n.svgData!.assetPath ?? n.svgData!.builtinId ?? '');
+      }
+    }
+    return parts.join('|');
+  }
+
+  Future<void> _loadAssetsIfNeeded() async {
+    final sig = _computeSig(widget.project);
+    _signature = sig;
+
+    final paths = <String>{};
+    if (widget.project.background.imagePath != null &&
+        widget.project.background.imagePath!.isNotEmpty) {
+      paths.add(widget.project.background.imagePath!);
+    }
+    for (final n in widget.project.nodes) {
+      if (n.imageData?.imagePath != null &&
+          n.imageData!.imagePath!.isNotEmpty) {
+        paths.add(n.imageData!.imagePath!);
+      }
+    }
+
+    final nextImgs = <String, ui.Image>{};
+    for (final path in paths) {
+      final file = File(path);
+      if (!await file.exists()) continue;
+      try {
+        final bytes = await file.readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 360);
+        final frame = await codec.getNextFrame();
+        codec.dispose();
+        nextImgs[path] = frame.image;
+      } catch (_) {}
+    }
+
+    final nextSvgs = <String, CachedSvgPicture>{};
+    for (final n in widget.project.nodes) {
+      final s = n.svgData;
+      if (s == null) continue;
+      if (s.assetPath != null && s.assetPath!.isNotEmpty) {
+        final f = File(s.assetPath!);
+        if (await f.exists()) {
+          final compiled =
+              await SvgPictureLoader.compileSvg(await f.readAsString());
+          if (compiled != null) nextSvgs[s.assetPath!] = compiled;
+        }
+      } else if (s.builtinId != null) {
+        final raw = SvgValidator.findBuiltinSvg(s.builtinId);
+        if (raw != null) {
+          final compiled = await SvgPictureLoader.compileSvg(raw);
+          if (compiled != null) nextSvgs['builtin:${s.builtinId}'] = compiled;
+        }
+      }
+    }
+
+    if (!mounted || sig != _signature) {
+      for (final img in nextImgs.values) {
+        img.dispose();
+      }
+      for (final s in nextSvgs.values) {
+        s.picture.dispose();
+      }
       return;
     }
-    final file = File(path);
-    if (!await file.exists()) return;
-    try {
-      final bytes = await file.readAsBytes();
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 420);
-      final frame = await codec.getNextFrame();
-      codec.dispose();
-      if (!mounted || path != widget.project.background.imagePath) {
-        frame.image.dispose();
-        return;
-      }
-      _disposeImages();
-      setState(() => _images = {path: frame.image});
-    } catch (_) {}
+
+    _disposeAssets();
+    setState(() {
+      _images = nextImgs;
+      _svgs = nextSvgs;
+    });
   }
 
-  void _disposeImages() {
+  void _disposeAssets() {
     for (final img in _images.values) {
       img.dispose();
     }
+    for (final s in _svgs.values) {
+      s.picture.dispose();
+    }
     _images = {};
+    _svgs = {};
   }
 
   @override
   void dispose() {
-    _disposeImages();
+    _disposeAssets();
     super.dispose();
   }
 
@@ -84,7 +141,9 @@ class _ProjectThumbnailState extends State<ProjectThumbnail> {
   Widget build(BuildContext context) {
     final timing = widget.project.timing;
     final sampleTime = widget.timeOverrideSec ??
-        (timing.delaySec + timing.entranceDurationSec + timing.holdDurationSec * 0.4)
+        (timing.delaySec +
+                timing.entranceDurationSec +
+                timing.holdDurationSec * 0.4)
             .clamp(0.0, timing.totalDurationSec);
 
     return ClipRRect(
@@ -94,6 +153,7 @@ class _ProjectThumbnailState extends State<ProjectThumbnail> {
           project: widget.project,
           timeSec: sampleTime,
           loadedImages: _images,
+          loadedSvgs: _svgs,
         ),
         child: const SizedBox.expand(),
       ),
@@ -105,11 +165,13 @@ class _ThumbnailPainter extends CustomPainter {
   final Project project;
   final double timeSec;
   final Map<String, ui.Image> loadedImages;
+  final Map<String, CachedSvgPicture> loadedSvgs;
 
   _ThumbnailPainter({
     required this.project,
     required this.timeSec,
     required this.loadedImages,
+    required this.loadedSvgs,
   });
 
   @override
@@ -120,6 +182,7 @@ class _ThumbnailPainter extends CustomPainter {
       project,
       timeSec,
       loadedImages: loadedImages,
+      loadedSvgs: loadedSvgs,
       drawSafeGuides: false,
     );
   }
@@ -128,6 +191,7 @@ class _ThumbnailPainter extends CustomPainter {
   bool shouldRepaint(covariant _ThumbnailPainter oldDelegate) {
     return oldDelegate.project != project ||
         oldDelegate.timeSec != timeSec ||
-        oldDelegate.loadedImages != loadedImages;
+        oldDelegate.loadedImages != loadedImages ||
+        oldDelegate.loadedSvgs != loadedSvgs;
   }
 }

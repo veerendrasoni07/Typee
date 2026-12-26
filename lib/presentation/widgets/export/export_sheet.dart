@@ -163,6 +163,21 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               }).toList(),
             ),
 
+            if (_config.format == ExportFormat.png)
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('Transparent Background',
+                    style: AppTypography.bodyMedium),
+                subtitle: Text(
+                  'Export alpha-transparent PNG without backdrop',
+                  style: AppTypography.bodySmall,
+                ),
+                value: _config.transparentBackground,
+                onChanged: (v) => setState(
+                  () => _config = _config.copyWith(transparentBackground: v),
+                ),
+              ),
             if (_config.format != ExportFormat.png) ...[
               const SizedBox(height: 16),
               Text('QUALITY', style: AppTypography.labelSmall),

@@ -11,6 +11,7 @@ import 'package:typemotion/domain/models/background_config.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/domain/models/template_item.dart';
 import 'package:typemotion/domain/models/timing_config.dart';
+import 'package:typemotion/presentation/screens/assets_screen.dart';
 import 'package:typemotion/presentation/screens/editor_screen.dart';
 import 'package:typemotion/presentation/screens/export_history_screen.dart';
 import 'package:typemotion/presentation/screens/new_project_screen.dart';
@@ -24,6 +25,8 @@ import 'package:typemotion/state/playback_notifier.dart';
 import 'package:typemotion/state/project_list_notifier.dart';
 import 'package:typemotion/state/settings_notifier.dart';
 
+enum _ProjectSort { recent, name }
+
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -33,6 +36,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _openingEditor = false;
+  String _searchQuery = '';
+  _ProjectSort _sort = _ProjectSort.recent;
 
   Future<void> _openProject(Project project) async {
     if (_openingEditor) return;
@@ -112,7 +117,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           exitDurationSec: 0.65,
         ),
       );
-      await ref.read(projectListProvider.notifier).saveUpdatedProject(configured);
+      await ref
+          .read(projectListProvider.notifier)
+          .saveUpdatedProject(configured);
       await ref.read(editorProvider.notifier).openProject(
             configured,
             showSafeGuides: settings?.showSafeAreaDefault ?? false,
@@ -213,7 +220,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
                 child: Row(
                   children: [
                     Container(
@@ -228,8 +235,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Text('TypeMotion', style: AppTypography.brandTitle),
                     const Spacer(),
                     IconButton(
+                      tooltip: 'Assets',
+                      icon: const Icon(Icons.perm_media_outlined, size: 21),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AssetsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    IconButton(
                       tooltip: 'Export History',
-                      icon: const Icon(Icons.video_library_outlined),
+                      icon: const Icon(Icons.video_library_outlined, size: 21),
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -240,7 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     IconButton(
                       tooltip: 'Settings',
-                      icon: const Icon(Icons.tune_rounded),
+                      icon: const Icon(Icons.tune_rounded, size: 21),
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -302,7 +320,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                'Reels, Shorts, Posts · 100% Offline Export',
+                                'Multi-Layer Motion Studio · 100% Offline',
                                 style: AppTypography.bodySmall,
                               ),
                             ],
@@ -320,7 +338,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Saved Templates Strip
+            // Templates Strip
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 12, 10),
@@ -470,15 +488,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Recent Projects Header
+            // Recent Projects Header + Search & Sort
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                child: Text('RECENT PROJECTS', style: AppTypography.labelSmall),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+                child: Row(
+                  children: [
+                    Text('RECENT PROJECTS', style: AppTypography.labelSmall),
+                    const Spacer(),
+                    PopupMenuButton<_ProjectSort>(
+                      initialValue: _sort,
+                      onSelected: (s) => setState(() => _sort = s),
+                      color: AppColors.surfaceElevated,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.sort_rounded,
+                              size: 16, color: AppColors.textSecondary),
+                          const SizedBox(width: 4),
+                          Text(
+                            _sort == _ProjectSort.recent ? 'Recent' : 'Name',
+                            style: AppTypography.bodySmall,
+                          ),
+                        ],
+                      ),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: _ProjectSort.recent,
+                          child: Text('Sort by Recent'),
+                        ),
+                        PopupMenuItem(
+                          value: _ProjectSort.name,
+                          child: Text('Sort by Name'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
 
-            // Recent Projects List
+            // Projects List
             projectsAsync.when(
               loading: () => const SliverToBoxAdapter(
                 child: Padding(
@@ -513,13 +562,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   );
                 }
 
+                var filtered = projects
+                    .where((p) => p.name
+                        .toLowerCase()
+                        .contains(_searchQuery.trim().toLowerCase()))
+                    .toList();
+                if (_sort == _ProjectSort.name) {
+                  filtered.sort((a, b) =>
+                      a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+                }
+
                 return SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                   sliver: SliverList.separated(
-                    itemCount: projects.length,
+                    itemCount: filtered.length + 1,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, idx) {
-                      final project = projects[idx];
+                      if (idx == 0) {
+                        return TextField(
+                          decoration: const InputDecoration(
+                            hintText: 'Search projects...',
+                            prefixIcon: Icon(Icons.search_rounded, size: 19),
+                          ),
+                          onChanged: (v) => setState(() => _searchQuery = v),
+                        );
+                      }
+                      final project = filtered[idx - 1];
                       final dateStr = DateFormat('MMM d, yyyy · h:mm a')
                           .format(project.updatedAt);
 
@@ -556,7 +624,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${project.dimensionsLabel} · ${project.timing.totalDurationSec.toStringAsFixed(1)}s',
+                                      '${project.dimensionsLabel} · ${project.nodes.length} layer${project.nodes.length == 1 ? "" : "s"} · ${project.timing.totalDurationSec.toStringAsFixed(1)}s',
                                       style: AppTypography.numericMono.copyWith(
                                         fontSize: 11,
                                         color: AppColors.textSecondary,
@@ -644,9 +712,8 @@ class _PresetExplorerSheetState extends State<_PresetExplorerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final all = AnimationPresetRegistry.all
-        .where((p) => p.id != 'none')
-        .toList();
+    final all =
+        AnimationPresetRegistry.all.where((p) => p.id != 'none').toList();
 
     return SafeArea(
       child: SizedBox(

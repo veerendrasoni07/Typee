@@ -3,6 +3,7 @@ import 'package:typemotion/core/constants/font_catalog.dart';
 import 'package:typemotion/core/theme/app_colors.dart';
 import 'package:typemotion/core/theme/app_typography.dart';
 import 'package:typemotion/core/utils/haptics.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
 import 'package:typemotion/domain/models/text_layer.dart';
 import 'package:typemotion/presentation/widgets/common/color_picker_sheet.dart';
 
@@ -368,6 +369,236 @@ class _StylePanelState extends State<StylePanel> {
             onChangeEnd: (_) => widget.onTransientEnd(),
           ),
         ],
+
+        const Divider(height: 20),
+        _SliderRow(
+          label: 'Word Spacing',
+          value: layer.wordSpacing,
+          min: -6,
+          max: 32,
+          display: layer.wordSpacing.toStringAsFixed(1),
+          onChanged: (v) =>
+              widget.onUpdate(layer.copyWith(wordSpacing: v), transient: true),
+          onChangeEnd: (_) => widget.onTransientEnd(),
+        ),
+
+        const Divider(height: 20),
+        Row(
+          children: [
+            Text('GRADIENT TEXT', style: AppTypography.labelSmall),
+            const Spacer(),
+            Switch(
+              value: layer.gradientEnabled,
+              onChanged: (v) =>
+                  widget.onUpdate(layer.copyWith(gradientEnabled: v)),
+            ),
+          ],
+        ),
+        if (layer.gradientEnabled) ...[
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => ColorPickerSheet.show(
+                    context,
+                    initialColor: Color(layer.gradientColors.first),
+                    title: 'Text Gradient Start',
+                    onLiveChanged: (c) {
+                      final next = List<int>.from(layer.gradientColors);
+                      next[0] = c.toARGB32();
+                      widget.onUpdate(layer.copyWith(gradientColors: next));
+                    },
+                  ),
+                  child: const Text('Stop 1'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => ColorPickerSheet.show(
+                    context,
+                    initialColor: Color(layer.gradientColors.last),
+                    title: 'Text Gradient End',
+                    onLiveChanged: (c) {
+                      final next = List<int>.from(layer.gradientColors);
+                      next[next.length - 1] = c.toARGB32();
+                      widget.onUpdate(layer.copyWith(gradientColors: next));
+                    },
+                  ),
+                  child: const Text('Stop 2'),
+                ),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text('Animate Gradient Shift', style: AppTypography.bodySmall),
+            value: layer.gradientAnimated,
+            onChanged: (v) =>
+                widget.onUpdate(layer.copyWith(gradientAnimated: v)),
+          ),
+        ],
+
+        const Divider(height: 20),
+        Row(
+          children: [
+            Text('BACKGROUND PILL', style: AppTypography.labelSmall),
+            const Spacer(),
+            Switch(
+              value: layer.bgEnabled,
+              onChanged: (v) => widget.onUpdate(layer.copyWith(bgEnabled: v)),
+            ),
+          ],
+        ),
+        if (layer.bgEnabled) ...[
+          OutlinedButton(
+            onPressed: () => ColorPickerSheet.show(
+              context,
+              initialColor: Color(layer.bgColorValue),
+              title: 'Text Background Color',
+              onLiveChanged: (c) => widget.onUpdate(
+                layer.copyWith(bgColorValue: c.toARGB32()),
+              ),
+            ),
+            child: const Text('Pill Color'),
+          ),
+          _SliderRow(
+            label: 'Pill Padding',
+            value: layer.bgPadding,
+            min: 6,
+            max: 64,
+            display: '${layer.bgPadding.round()} px',
+            onChanged: (v) =>
+                widget.onUpdate(layer.copyWith(bgPadding: v), transient: true),
+            onChangeEnd: (_) => widget.onTransientEnd(),
+          ),
+        ],
+
+        const Divider(height: 20),
+        Row(
+          children: [
+            Text('2.5D EXTRUSION', style: AppTypography.labelSmall),
+            const Spacer(),
+            Switch(
+              value: layer.extrusionEnabled,
+              onChanged: (v) =>
+                  widget.onUpdate(layer.copyWith(extrusionEnabled: v)),
+            ),
+          ],
+        ),
+        if (layer.extrusionEnabled) ...[
+          _SliderRow(
+            label: 'Extrusion Depth',
+            value: layer.extrusionDepth,
+            min: 1,
+            max: 24,
+            display: '${layer.extrusionDepth.round()} px',
+            onChanged: (v) => widget.onUpdate(
+              layer.copyWith(extrusionDepth: v),
+              transient: true,
+            ),
+            onChangeEnd: (_) => widget.onTransientEnd(),
+          ),
+          _SliderRow(
+            label: 'Lighting Angle',
+            value: layer.extrusionAngleDeg,
+            min: 0,
+            max: 359,
+            display: '${layer.extrusionAngleDeg.round()}°',
+            onChanged: (v) => widget.onUpdate(
+              layer.copyWith(extrusionAngleDeg: v),
+              transient: true,
+            ),
+            onChangeEnd: (_) => widget.onTransientEnd(),
+          ),
+        ],
+
+        const Divider(height: 20),
+        Text('TEXT ON PATH', style: AppTypography.labelSmall),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: TextPathMode.values.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, idx) {
+              final m = TextPathMode.values[idx];
+              final sel = layer.pathMode == m;
+              return ChoiceChip(
+                label: Text(m.label),
+                selected: sel,
+                onSelected: (_) =>
+                    widget.onUpdate(layer.copyWith(pathMode: m)),
+                selectedColor: AppColors.primary.withValues(alpha: 0.2),
+                backgroundColor: AppColors.surfaceElevated,
+              );
+            },
+          ),
+        ),
+        if (layer.pathMode != TextPathMode.none)
+          _SliderRow(
+            label: 'Path Curvature',
+            value: layer.pathCurvature,
+            min: -1.0,
+            max: 1.0,
+            display: layer.pathCurvature.toStringAsFixed(2),
+            onChanged: (v) => widget.onUpdate(
+              layer.copyWith(pathCurvature: v),
+              transient: true,
+            ),
+            onChangeEnd: (_) => widget.onTransientEnd(),
+          ),
+
+        const Divider(height: 20),
+        Text('STAGGER SCOPE & SEQUENCE', style: AppTypography.labelSmall),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<StaggerScope>(
+                initialValue: layer.staggerScope,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Unit',
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                dropdownColor: AppColors.surfaceElevated,
+                items: StaggerScope.values
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                    .toList(),
+                onChanged: (s) {
+                  if (s != null) {
+                    widget.onUpdate(layer.copyWith(staggerScope: s));
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DropdownButtonFormField<StaggerSequence>(
+                initialValue: layer.staggerSequence,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Order',
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                dropdownColor: AppColors.surfaceElevated,
+                items: StaggerSequence.values
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                    .toList(),
+                onChanged: (s) {
+                  if (s != null) {
+                    widget.onUpdate(layer.copyWith(staggerSequence: s));
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

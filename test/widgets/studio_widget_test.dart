@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:typemotion/core/theme/app_theme.dart';
+import 'package:typemotion/data/template_repository.dart';
 import 'package:typemotion/domain/models/app_settings.dart';
 import 'package:typemotion/domain/models/animation_preset.dart';
 import 'package:typemotion/domain/models/background_config.dart';
@@ -14,7 +15,13 @@ import 'package:typemotion/presentation/screens/new_project_screen.dart';
 import 'package:typemotion/presentation/screens/templates_screen.dart';
 import 'package:typemotion/state/editor_notifier.dart';
 import 'package:typemotion/state/project_list_notifier.dart';
+import 'package:typemotion/state/providers.dart';
 import 'package:typemotion/state/settings_notifier.dart';
+
+class _FakeTemplateRepository extends TemplateRepository {
+  @override
+  Future<List<UserTemplateRecord>> loadUserTemplates() async => const [];
+}
 
 class _FakeProjectListNotifier extends ProjectListNotifier {
   final List<Project> initial;
@@ -72,6 +79,7 @@ void main() {
           projectListProvider
               .overrideWith(() => _FakeProjectListNotifier(const [])),
           settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          templateRepositoryProvider.overrideWithValue(_FakeTemplateRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
@@ -100,6 +108,7 @@ void main() {
           projectListProvider
               .overrideWith(() => _FakeProjectListNotifier(const [])),
           settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          templateRepositoryProvider.overrideWithValue(_FakeTemplateRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
@@ -121,7 +130,7 @@ void main() {
     expect(find.textContaining('even numbers'), findsOneWidget);
   });
 
-  testWidgets('TemplatesScreen filters 14 templates by category',
+  testWidgets('TemplatesScreen filters 16 templates by category',
       (tester) async {
     setPhoneViewport(tester);
     await tester.pumpWidget(
@@ -130,6 +139,7 @@ void main() {
           projectListProvider
               .overrideWith(() => _FakeProjectListNotifier(const [])),
           settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          templateRepositoryProvider.overrideWithValue(_FakeTemplateRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
@@ -139,7 +149,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('All (14)'), findsOneWidget);
+    expect(find.text('All (16)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Luxury'),
       150,
@@ -214,10 +224,52 @@ void main() {
       'Updated Motion',
     );
 
-    for (final tabLabel in ['Style', 'Animate', 'Backdrop', 'Timing']) {
-      await tester.tap(find.text(tabLabel));
+    for (final tabLabel in [
+      'Layers',
+      'Style',
+      'Animate',
+      'Effects',
+      'Mask',
+      'Backdrop',
+      'Timeline',
+    ]) {
+      final tabFinder = find.text(tabLabel);
+      await tester.ensureVisible(tabFinder);
+      await tester.tap(tabFinder);
       await tester.pumpAndSettle();
     }
+
+    // Scroll tab strip back to Layers and add a Shape layer
+    final tabBar = find.byType(ListView).first;
+    await tester.drag(tabBar, const Offset(300, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Layers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shape'));
+    await tester.pumpAndSettle();
+    expect(container.read(editorProvider)!.project.nodes.length, 2);
+
+    // Add an Effect from Effects tab
+    await tester.tap(find.text('Effects'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gaussian Blur'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(editorProvider)!.activeNode.effects.length,
+      1,
+    );
+
+    // Add a Keyframe from Animate -> Keyframes & Path
+    await tester.tap(find.text('Animate').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keyframes & Path'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ Key'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(editorProvider)!.activeNode.tracks,
+      isNotEmpty,
+    );
 
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
@@ -236,6 +288,7 @@ void main() {
           projectListProvider
               .overrideWith(() => _FakeProjectListNotifier(const [])),
           settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          templateRepositoryProvider.overrideWithValue(_FakeTemplateRepository()),
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,

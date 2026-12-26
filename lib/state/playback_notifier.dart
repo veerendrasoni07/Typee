@@ -75,6 +75,14 @@ class PlaybackNotifier extends Notifier<PlaybackState> {
     );
   }
 
+  void stepFrames(int deltaFrames, int fps, double totalDurationSec) {
+    final step = deltaFrames / fps.clamp(1, 120);
+    state = state.copyWith(
+      isPlaying: false,
+      currentTimeSec: (state.currentTimeSec + step).clamp(0.0, totalDurationSec),
+    );
+  }
+
   void tick(double dtSec, double totalDurationSec) {
     if (!state.isPlaying) return;
     double next = state.currentTimeSec + dtSec;

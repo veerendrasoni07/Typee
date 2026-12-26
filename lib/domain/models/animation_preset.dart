@@ -13,9 +13,14 @@ enum EasingType {
   easeIn('Ease In'),
   easeOut('Ease Out'),
   easeInOut('Ease In Out'),
+  easeInQuad('In Quad'),
+  easeOutQuad('Out Quad'),
+  easeInOutQuad('InOut Quad'),
   cubic('Cubic'),
+  back('Back'),
   bounce('Bounce'),
-  elastic('Elastic');
+  elastic('Elastic'),
+  customBezier('Custom Bezier');
 
   final String label;
   const EasingType(this.label);
@@ -25,6 +30,23 @@ enum EasingType {
       if (value.name == name) return value;
     }
     return EasingType.easeOut;
+  }
+}
+
+enum PlaybackLoopMode {
+  once('Once'),
+  loop('Loop'),
+  pingPong('Ping-Pong'),
+  reverse('Reverse');
+
+  final String label;
+  const PlaybackLoopMode(this.label);
+
+  static PlaybackLoopMode fromName(String? name) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+    return PlaybackLoopMode.once;
   }
 }
 

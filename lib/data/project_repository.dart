@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:typemotion/data/asset_manager.dart';
 import 'package:typemotion/data/local_database.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:uuid/uuid.dart';
 
@@ -34,12 +35,9 @@ class ProjectRepository {
           result.add(Project.fromJson(Map<String, dynamic>.from(decoded)));
         }
       } catch (_) {
-        // Recover gracefully from corrupted row by synthesizing safe shell
         final id = (row['id'] as String?) ?? _uuid.v4();
         final name = (row['name'] as String?) ?? 'Recovered Project';
-        result.add(
-          Project.fromJson({'id': id, 'name': name}),
-        );
+        result.add(Project.fromJson({'id': id, 'name': name}));
       }
     }
     return result;
@@ -94,7 +92,6 @@ class ProjectRepository {
     final newId = _uuid.v4();
     final now = DateTime.now();
 
-    // Ensure unique name
     final existing = await loadAllProjects();
     final existingNames = existing.map((e) => e.name.toLowerCase()).toSet();
     String candidate = '${source.name} Copy';
@@ -104,18 +101,47 @@ class ProjectRepository {
       counter++;
     }
 
-    final copiedImg = await _assetManager.duplicateImageAsset(
+    final copiedBgImg = await _assetManager.duplicateAssetFile(
       newId,
       source.background.imagePath,
     );
+
+    final copiedNodes = <CompositionLayer>[];
+    for (final node in source.nodes) {
+      var nextNode = node;
+      if (node.imageData?.imagePath != null) {
+        final copied = await _assetManager.duplicateAssetFile(
+          newId,
+          node.imageData!.imagePath,
+        );
+        if (copied != null) {
+          nextNode = nextNode.copyWith(
+            imageData: node.imageData!.copyWith(imagePath: copied),
+          );
+        }
+      }
+      if (node.svgData?.assetPath != null) {
+        final copied = await _assetManager.duplicateAssetFile(
+          newId,
+          node.svgData!.assetPath,
+        );
+        if (copied != null) {
+          nextNode = nextNode.copyWith(
+            svgData: node.svgData!.copyWith(assetPath: copied),
+          );
+        }
+      }
+      copiedNodes.add(nextNode);
+    }
 
     final copy = source.copyWith(
       id: newId,
       name: candidate,
       createdAt: now,
       updatedAt: now,
-      background: copiedImg != null
-          ? source.background.copyWith(imagePath: copiedImg)
+      nodes: copiedNodes,
+      background: copiedBgImg != null
+          ? source.background.copyWith(imagePath: copiedBgImg)
           : source.background,
     );
     await saveProject(copy);

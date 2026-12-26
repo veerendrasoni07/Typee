@@ -3,12 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:typemotion/core/theme/app_colors.dart';
 import 'package:typemotion/core/theme/app_typography.dart';
 import 'package:typemotion/core/utils/haptics.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
 import 'package:typemotion/domain/models/export_config.dart';
 import 'package:typemotion/domain/models/project.dart';
+import 'package:typemotion/domain/models/template_item.dart';
 import 'package:typemotion/presentation/widgets/composition_preview.dart';
 import 'package:typemotion/presentation/widgets/editor/animation_panel.dart';
 import 'package:typemotion/presentation/widgets/editor/background_panel.dart';
 import 'package:typemotion/presentation/widgets/editor/editor_top_bar.dart';
+import 'package:typemotion/presentation/widgets/editor/effects_panel.dart';
+import 'package:typemotion/presentation/widgets/editor/layers_panel.dart';
+import 'package:typemotion/presentation/widgets/editor/mask_panel.dart';
+import 'package:typemotion/presentation/widgets/editor/shape_style_panel.dart';
 import 'package:typemotion/presentation/widgets/editor/style_panel.dart';
 import 'package:typemotion/presentation/widgets/editor/text_panel.dart';
 import 'package:typemotion/presentation/widgets/editor/timing_panel.dart';
@@ -21,11 +27,14 @@ import 'package:typemotion/state/providers.dart';
 import 'package:typemotion/state/settings_notifier.dart';
 
 enum _EditorTab {
-  text('Text', Icons.text_fields_rounded),
+  text('Edit', Icons.edit_outlined),
+  layers('Layers', Icons.layers_outlined),
   style('Style', Icons.palette_outlined),
   animation('Animate', Icons.auto_awesome_rounded),
-  background('Backdrop', Icons.layers_outlined),
-  timing('Timing', Icons.schedule_rounded);
+  effects('Effects', Icons.auto_fix_high_rounded),
+  mask('Mask', Icons.crop_free_rounded),
+  background('Backdrop', Icons.gradient_rounded),
+  timing('Timeline', Icons.view_timeline_outlined);
 
   final String label;
   final IconData icon;
@@ -119,6 +128,63 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     }
   }
 
+  Future<void> _showSaveTemplateDialog(Project project) async {
+    final ctrl = TextEditingController(text: '${project.name} Template');
+    TemplateCategory cat = TemplateCategory.minimal;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Save as Reusable Template'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: ctrl,
+                decoration: const InputDecoration(labelText: 'Template Name'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<TemplateCategory>(
+                initialValue: cat,
+                decoration: const InputDecoration(labelText: 'Category'),
+                dropdownColor: AppColors.surfaceElevated,
+                items: TemplateCategory.values
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => cat = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Save Template'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && ctrl.text.trim().isNotEmpty) {
+      await ref.read(templateRepositoryProvider).saveAsTemplate(
+            project: project,
+            name: ctrl.text.trim(),
+            category: cat,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Saved to My Templates')),
+        );
+      }
+    }
+    ctrl.dispose();
+  }
+
   Future<void> _openExportSheet() async {
     final editor = ref.read(editorProvider);
     if (editor == null) return;
@@ -143,7 +209,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     if (editor == null || !mounted) return;
 
     ref.read(exportJobProvider.notifier).reset();
-    // Kick off export and open progress dialog immediately
     ref.read(exportJobProvider.notifier).startExport(editor.project, config);
 
     await showDialog<void>(
@@ -166,9 +231,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     }
 
     final project = editorState.project;
+    final activeNode = editorState.activeNode;
     final activeLayer = editorState.activeLayer;
     final editorNotifier = ref.read(editorProvider.notifier);
     final playbackNotifier = ref.read(playbackProvider.notifier);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 100;
 
     return PopScope(
       canPop: false,
@@ -227,9 +294,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
               // Main Preview Area
               Expanded(
-                flex: MediaQuery.viewInsetsOf(context).bottom > 100 ? 3 : 5,
+                flex: keyboardOpen ? 3 : 5,
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   child: Stack(
                     children: [
                       CompositionPreview(
@@ -237,22 +304,41 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                         currentTimeSec: playback.currentTimeSec,
                         isPlaying: playback.isPlaying,
                         showSafeGuides: editorState.showSafeGuides,
+                        selectedLayerId: (!playback.isPlaying &&
+                                editorState.showSelectionHandles)
+                            ? activeNode.id
+                            : null,
+                        previewScale: editorState.previewScale,
                         onTick: (dt) => playbackNotifier.tick(
                           dt,
                           project.timing.totalDurationSec,
                         ),
-                        onDragStart: editorNotifier.beginTransientEdit,
-                        onDragDelta: (dx, dy) {
-                          double nextX = (activeLayer.x + dx).clamp(0.08, 0.92);
-                          double nextY = (activeLayer.y + dy).clamp(0.08, 0.92);
-                          if ((nextX - 0.5).abs() < 0.015) nextX = 0.5;
-                          if ((nextY - 0.5).abs() < 0.015) nextY = 0.5;
-                          editorNotifier.updateActiveLayer(
-                            activeLayer.copyWith(x: nextX, y: nextY),
-                            transient: true,
-                          );
+                        onTapLayer: (id) {
+                          Haptics.selection();
+                          editorNotifier.selectNode(id);
                         },
-                        onDragEnd: editorNotifier.endTransientEdit,
+                        onDragStart: activeNode.locked
+                            ? null
+                            : editorNotifier.beginTransientEdit,
+                        onDragDelta: activeNode.locked
+                            ? null
+                            : (dx, dy) {
+                                double nextX =
+                                    (activeNode.x + dx).clamp(0.05, 0.95);
+                                double nextY =
+                                    (activeNode.y + dy).clamp(0.05, 0.95);
+                                if (project.snapToGrid) {
+                                  if ((nextX - 0.5).abs() < 0.016) nextX = 0.5;
+                                  if ((nextY - 0.5).abs() < 0.016) nextY = 0.5;
+                                }
+                                editorNotifier.updateSelectedNode(
+                                  activeNode.copyWith(x: nextX, y: nextY),
+                                  transient: true,
+                                );
+                              },
+                        onDragEnd: activeNode.locked
+                            ? null
+                            : editorNotifier.endTransientEdit,
                       ),
                       Positioned(
                         left: 6,
@@ -267,10 +353,79 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '${playback.currentTimeSec.toStringAsFixed(2)}s · ${project.dimensionsLabel}',
+                            '${playback.currentTimeSec.toStringAsFixed(2)}s · ${project.dimensionsLabel} · ${activeNode.name}',
                             style: AppTypography.numericMono
                                 .copyWith(fontSize: 10),
                           ),
+                        ),
+                      ),
+                      // Studio canvas options button
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: PopupMenuButton<String>(
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.tune_rounded,
+                              size: 16,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          color: AppColors.surfaceElevated,
+                          onSelected: (v) {
+                            switch (v) {
+                              case 'grid':
+                                editorNotifier.toggleGrid();
+                              case 'snap':
+                                editorNotifier.toggleSnapToGrid();
+                              case 'handles':
+                                editorNotifier.toggleSelectionHandles();
+                              case 'q_high':
+                                editorNotifier.setPreviewScale(1.0);
+                              case 'q_med':
+                                editorNotifier.setPreviewScale(0.65);
+                              case 'save_tpl':
+                                _showSaveTemplateDialog(project);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            CheckedPopupMenuItem(
+                              value: 'grid',
+                              checked: project.gridEnabled,
+                              child: const Text('Canvas Grid'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: 'snap',
+                              checked: project.snapToGrid,
+                              child: const Text('Snap to Center'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: 'handles',
+                              checked: editorState.showSelectionHandles,
+                              child: const Text('Selection Handles'),
+                            ),
+                            const PopupMenuDivider(),
+                            CheckedPopupMenuItem(
+                              value: 'q_high',
+                              checked: editorState.previewScale > 0.8,
+                              child: const Text('Preview: Full Quality'),
+                            ),
+                            CheckedPopupMenuItem(
+                              value: 'q_med',
+                              checked: editorState.previewScale <= 0.8,
+                              child: const Text('Preview: Performance Mode'),
+                            ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(
+                              value: 'save_tpl',
+                              child: Text('Save as Template'),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -280,38 +435,39 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
               // Bottom Editing Dock
               Expanded(
-                flex: MediaQuery.viewInsetsOf(context).bottom > 100 ? 7 : 5,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    border: Border(
-                      top: BorderSide(color: AppColors.border),
-                    ),
+                flex: keyboardOpen ? 7 : 5,
+                child: Material(
+                  color: AppColors.surface,
+                  shape: const RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(18),
                     ),
+                    side: BorderSide(color: AppColors.border),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
-                      // Bottom panel tab strip
+                      // Horizontally scrollable tab strip (zero overflow on any width)
                       Container(
                         height: 56,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         decoration: const BoxDecoration(
                           border: Border(
                             bottom: BorderSide(color: AppColors.borderSubtle),
                           ),
                         ),
-                        child: Row(
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           children: _EditorTab.values.map((tab) {
                             final selected = _activeTab == tab;
-                            return Expanded(
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  Haptics.selection();
-                                  setState(() => _activeTab = tab);
-                                },
+                            return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                Haptics.selection();
+                                setState(() => _activeTab = tab);
+                              },
+                              child: SizedBox(
+                                width: 64,
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -326,11 +482,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                                     Text(
                                       tab.label,
                                       style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 10.5,
+                                        fontSize: 10,
                                         color: selected
                                             ? AppColors.primaryBright
                                             : AppColors.textSecondary,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
@@ -341,38 +499,156 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                       ),
                       Expanded(
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
+                          duration: const Duration(milliseconds: 160),
                           child: switch (_activeTab) {
-                            _EditorTab.text => TextEditorPanel(
-                                key: const ValueKey('tab_text'),
-                                layers: project.layers,
-                                activeLayerIndex: editorState.activeLayerIndex,
-                                onUpdateLayer: (l) =>
-                                    editorNotifier.updateActiveLayer(l),
-                                onSelectLayer: editorNotifier.selectLayer,
-                                onAddLayer: editorNotifier.addTextLayer,
-                                onRemoveLayer: editorNotifier.removeActiveLayer,
-                              ),
-                            _EditorTab.style => StylePanel(
-                                key: const ValueKey('tab_style'),
-                                layer: activeLayer,
-                                onUpdate: (l, {transient = false}) =>
-                                    editorNotifier.updateActiveLayer(
-                                  l,
-                                  transient: transient,
+                            _EditorTab.text => activeNode.type == LayerType.text
+                                ? TextEditorPanel(
+                                    key: const ValueKey('tab_text'),
+                                    layers: project.layers,
+                                    activeLayerIndex: project.layers
+                                        .indexWhere((l) => l.id == activeNode.id)
+                                        .clamp(
+                                          0,
+                                          project.layers.isEmpty
+                                              ? 0
+                                              : project.layers.length - 1,
+                                        ),
+                                    onUpdateLayer: (l) =>
+                                        editorNotifier.updateActiveLayer(l),
+                                    onSelectLayer: (idx) {
+                                      if (idx < project.layers.length) {
+                                        editorNotifier.selectNode(
+                                          project.layers[idx].id,
+                                        );
+                                      }
+                                    },
+                                    onAddLayer: editorNotifier.addTextLayer,
+                                    onRemoveLayer:
+                                        editorNotifier.removeActiveLayer,
+                                  )
+                                : NodeInspectorPanel(
+                                    key: ValueKey('tab_node_${activeNode.id}'),
+                                    projectId: project.id,
+                                    node: activeNode,
+                                    assetManager:
+                                        ref.read(assetManagerProvider),
+                                    onUpdate: (n, {transient = false}) =>
+                                        editorNotifier.updateSelectedNode(
+                                      n,
+                                      transient: transient,
+                                    ),
+                                    onTransientEnd:
+                                        editorNotifier.endTransientEdit,
+                                  ),
+                            _EditorTab.layers => LayersPanel(
+                                key: const ValueKey('tab_layers'),
+                                projectId: project.id,
+                                nodes: project.nodes,
+                                selectedNodeId: activeNode.id,
+                                assetManager: ref.read(assetManagerProvider),
+                                onSelectNode: editorNotifier.selectNode,
+                                onAddText: editorNotifier.addTextLayer,
+                                onAddShape: editorNotifier.addShapeLayer,
+                                onAddImage: (p) =>
+                                    editorNotifier.addImageLayer(p),
+                                onAddSvg: ({
+                                  assetPath,
+                                  svgContent,
+                                  builtinId,
+                                  name = 'Vector Graphic',
+                                }) =>
+                                    editorNotifier.addSvgLayer(
+                                  assetPath: assetPath,
+                                  svgContent: svgContent,
+                                  builtinId: builtinId,
+                                  name: name,
                                 ),
-                                onTransientEnd: editorNotifier.endTransientEdit,
+                                onAddGroup: editorNotifier.addGroupLayer,
+                                onDuplicateSelected:
+                                    editorNotifier.duplicateSelectedNode,
+                                onRemoveSelected:
+                                    editorNotifier.removeSelectedNode,
+                                onToggleVisibility:
+                                    editorNotifier.toggleNodeVisibility,
+                                onToggleLock: editorNotifier.toggleNodeLock,
+                                onMoveZOrder: editorNotifier.moveNodeZOrder,
+                                onUpdateNode: (n) =>
+                                    editorNotifier.updateSelectedNode(n),
+                                onAlignSelected: editorNotifier.alignSelected,
                               ),
+                            _EditorTab.style => activeNode.type ==
+                                    LayerType.text
+                                ? StylePanel(
+                                    key: const ValueKey('tab_style'),
+                                    layer: activeLayer,
+                                    onUpdate: (l, {transient = false}) =>
+                                        editorNotifier.updateActiveLayer(
+                                      l,
+                                      transient: transient,
+                                    ),
+                                    onTransientEnd:
+                                        editorNotifier.endTransientEdit,
+                                  )
+                                : NodeInspectorPanel(
+                                    key: ValueKey('tab_style_${activeNode.id}'),
+                                    projectId: project.id,
+                                    node: activeNode,
+                                    assetManager:
+                                        ref.read(assetManagerProvider),
+                                    onUpdate: (n, {transient = false}) =>
+                                        editorNotifier.updateSelectedNode(
+                                      n,
+                                      transient: transient,
+                                    ),
+                                    onTransientEnd:
+                                        editorNotifier.endTransientEdit,
+                                  ),
                             _EditorTab.animation => AnimationPanel(
                                 key: const ValueKey('tab_animation'),
-                                config: project.animation,
+                                node: activeNode,
+                                currentTimeSec: playback.currentTimeSec,
+                                copiedKeyframe: editorState.copiedKeyframe,
                                 onUpdate: (a, {transient = false}) =>
                                     editorNotifier.updateAnimation(
                                   a,
                                   transient: transient,
                                 ),
+                                onUpdateNode: (n) =>
+                                    editorNotifier.updateSelectedNode(n),
+                                onUpsertKeyframe: editorNotifier.upsertKeyframe,
+                                onRemoveKeyframe: editorNotifier.removeKeyframe,
+                                onCopyKeyframe: editorNotifier.copyKeyframe,
+                                onPasteKeyframe: editorNotifier.pasteKeyframe,
+                                onSeek: (t) => playbackNotifier.seek(
+                                  t,
+                                  project.timing.totalDurationSec,
+                                ),
                                 onTransientEnd: editorNotifier.endTransientEdit,
                                 onPreviewRestart: playbackNotifier.restart,
+                              ),
+                            _EditorTab.effects => EffectsPanel(
+                                key: const ValueKey('tab_effects'),
+                                effects: activeNode.effects,
+                                onAddEffect: editorNotifier.addEffect,
+                                onUpdateEffect: (fx, {transient = false}) =>
+                                    editorNotifier.updateEffect(
+                                  fx,
+                                  transient: transient,
+                                ),
+                                onTransientEnd: editorNotifier.endTransientEdit,
+                                onRemoveEffect: editorNotifier.removeEffect,
+                              ),
+                            _EditorTab.mask => MaskPanel(
+                                key: const ValueKey('tab_mask'),
+                                projectId: project.id,
+                                mask: activeNode.mask,
+                                assetManager: ref.read(assetManagerProvider),
+                                onUpdate: (m, {transient = false}) =>
+                                    editorNotifier.updateMask(
+                                  m,
+                                  transient: transient,
+                                ),
+                                onTransientEnd: editorNotifier.endTransientEdit,
                               ),
                             _EditorTab.background => BackgroundPanel(
                                 key: const ValueKey('tab_background'),
@@ -389,6 +665,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                             _EditorTab.timing => TimingPanel(
                                 key: const ValueKey('tab_timing'),
                                 timing: project.timing,
+                                nodes: project.nodes,
+                                activeNode: activeNode,
                                 currentTimeSec: playback.currentTimeSec,
                                 isPlaying: playback.isPlaying,
                                 loop: playback.loop,
@@ -397,10 +675,22 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                                   project.timing.totalDurationSec,
                                 ),
                                 onRestart: playbackNotifier.restart,
+                                onStepFrames: (d) =>
+                                    playbackNotifier.stepFrames(
+                                  d,
+                                  project.timing.fps,
+                                  project.timing.totalDurationSec,
+                                ),
                                 onToggleLoop: playbackNotifier.toggleLoop,
                                 onSeek: (sec) => playbackNotifier.seek(
                                   sec,
                                   project.timing.totalDurationSec,
+                                ),
+                                onSelectNode: editorNotifier.selectNode,
+                                onUpdateNode: (n, {transient = false}) =>
+                                    editorNotifier.updateSelectedNode(
+                                  n,
+                                  transient: transient,
                                 ),
                                 onUpdateTiming: (t, {transient = false}) =>
                                     editorNotifier.updateTiming(

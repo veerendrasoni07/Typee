@@ -81,7 +81,7 @@ void main() {
       expect(decoded.templateId, 'tpl_cinematic_title');
     });
 
-    test('migrates v0 legacy textLayer format to v1 layers list', () {
+    test('migrates v0 legacy textLayer format to v2 nodes list', () {
       final legacy = <String, dynamic>{
         'schemaVersion': 0,
         'id': 'legacy_1',
@@ -96,8 +96,9 @@ void main() {
       };
 
       final project = Project.fromJson(legacy);
-      expect(project.schemaVersion, 1);
+      expect(project.schemaVersion, 2);
       expect(project.layers.length, 1);
+      expect(project.nodes.length, 1);
       expect(project.primaryLayer.text, 'Migrated Text');
     });
 

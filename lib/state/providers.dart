@@ -3,6 +3,7 @@ import 'package:typemotion/data/asset_manager.dart';
 import 'package:typemotion/data/export_repository.dart';
 import 'package:typemotion/data/project_repository.dart';
 import 'package:typemotion/data/settings_repository.dart';
+import 'package:typemotion/data/template_repository.dart';
 import 'package:typemotion/platform/export_coordinator.dart';
 import 'package:typemotion/platform/gif_export_service.dart';
 import 'package:typemotion/platform/mp4_export_service.dart';
@@ -23,6 +24,9 @@ final exportRepositoryProvider =
 
 final settingsRepositoryProvider =
     Provider<SettingsRepository>((ref) => SettingsRepository());
+
+final templateRepositoryProvider =
+    Provider<TemplateRepository>((ref) => TemplateRepository());
 
 final exportCoordinatorProvider = Provider<ExportCoordinator>((ref) {
   final channel = ref.watch(nativeMediaChannelProvider);

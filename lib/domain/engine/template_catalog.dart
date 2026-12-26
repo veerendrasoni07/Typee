@@ -1,5 +1,7 @@
 import 'package:typemotion/domain/models/animation_preset.dart';
 import 'package:typemotion/domain/models/background_config.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
+import 'package:typemotion/domain/models/effect_item.dart';
 import 'package:typemotion/domain/models/template_item.dart';
 import 'package:typemotion/domain/models/text_layer.dart';
 import 'package:typemotion/domain/models/timing_config.dart';
@@ -487,6 +489,151 @@ class TemplateCatalog {
       background: BackgroundConfig(
         type: BackgroundType.solid,
         solidColorValue: 0xFFF4F1EA,
+      ),
+      timing: TimingConfig(
+        totalDurationSec: 4.0,
+        entranceDurationSec: 1.0,
+        exitDurationSec: 0.6,
+      ),
+    ),
+    TemplateItem(
+      id: 'tpl_motion_badge',
+      name: 'Neon Signal',
+      subtitle: 'Multi-layer shape, SVG & extruded text',
+      category: TemplateCategory.socialMedia,
+      width: 1080,
+      height: 1920,
+      extraNodes: [
+        CompositionLayer(
+          id: 'badge_ring',
+          name: 'Orbit Frame',
+          type: LayerType.shape,
+          x: 0.5,
+          y: 0.5,
+          width: 0.72,
+          height: 0.42,
+          zIndex: 0,
+          animation: AnimationConfig(
+            entranceId: 'pop_in',
+            continuousId: 'breathing',
+            exitId: 'fade_out',
+          ),
+          shapeData: ShapeLayerData(
+            kind: ShapeKind.roundedRect,
+            fillColorValue: 0x228B5CF6,
+            strokeEnabled: true,
+            strokeColorValue: 0xFF38BDF8,
+            strokeWidth: 4.0,
+            cornerRadius: 42.0,
+          ),
+          effects: [
+            EffectItem(
+              id: 'fx_glow',
+              type: EffectType.glow,
+              intensity: 0.85,
+              radius: 18.0,
+              colorValue: 0xFF38BDF8,
+            ),
+          ],
+        ),
+        CompositionLayer(
+          id: 'badge_svg',
+          name: 'Spark Emblem',
+          type: LayerType.svg,
+          x: 0.5,
+          y: 0.25,
+          width: 0.2,
+          height: 0.14,
+          zIndex: 1,
+          animation: AnimationConfig(
+            entranceId: 'rotate_in',
+            continuousId: 'gentle_rotation',
+            exitId: 'fade_out',
+          ),
+          svgData: SvgLayerData(builtinId: 'spark_badge'),
+        ),
+      ],
+      textLayer: TextLayer(
+        id: 'layer_1',
+        text: 'LIVE\nSTUDIO',
+        fontFamily: 'Syne',
+        fontSize: 102,
+        fontWeight: 800,
+        lineHeight: 0.96,
+        colorValue: 0xFFFFFFFF,
+        extrusionEnabled: true,
+        extrusionDepth: 10.0,
+        extrusionColorValue: 0xFF4C1D95,
+      ),
+      animation: AnimationConfig(
+        entranceId: 'word_stagger',
+        exitId: 'fade_out',
+        easing: EasingType.cubic,
+      ),
+      background: BackgroundConfig(
+        type: BackgroundType.radialGradient,
+        gradientColors: [0xFF1E1B4B, 0xFF09090F],
+        animatedGradient: true,
+        patternType: BackgroundPatternType.grid,
+        patternOpacity: 0.08,
+      ),
+      timing: TimingConfig(
+        totalDurationSec: 4.0,
+        entranceDurationSec: 0.95,
+        exitDurationSec: 0.6,
+      ),
+    ),
+    TemplateItem(
+      id: 'tpl_abstract_arc',
+      name: 'Curved Orbit',
+      subtitle: 'Curved text path & geometric prism',
+      category: TemplateCategory.typographyArt,
+      width: 1080,
+      height: 1080,
+      extraNodes: [
+        CompositionLayer(
+          id: 'arc_star',
+          name: 'Prism Center',
+          type: LayerType.shape,
+          x: 0.5,
+          y: 0.52,
+          width: 0.44,
+          height: 0.44,
+          zIndex: 0,
+          animation: AnimationConfig(
+            entranceId: 'zoom_in',
+            continuousId: 'gentle_rotation',
+            exitId: 'fade_out',
+          ),
+          shapeData: ShapeLayerData(
+            kind: ShapeKind.polygon,
+            sides: 6,
+            gradientEnabled: true,
+            gradientColors: [0xFF8B5CF6, 0xFF38BDF8],
+          ),
+        ),
+      ],
+      textLayer: TextLayer(
+        id: 'layer_1',
+        text: 'MOTION GRAPHICS',
+        fontFamily: 'Montserrat',
+        fontSize: 64,
+        fontWeight: 800,
+        letterSpacing: 3.0,
+        colorValue: 0xFFFFFFFF,
+        pathMode: TextPathMode.arc,
+        pathCurvature: 0.45,
+      ),
+      animation: AnimationConfig(
+        entranceId: 'char_stagger',
+        exitId: 'fade_out',
+        easing: EasingType.back,
+      ),
+      background: BackgroundConfig(
+        type: BackgroundType.solid,
+        solidColorValue: 0xFF090A0F,
+        patternType: BackgroundPatternType.dots,
+        patternOpacity: 0.12,
       ),
       timing: TimingConfig(
         totalDurationSec: 4.0,

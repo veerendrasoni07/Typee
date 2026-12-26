@@ -377,6 +377,35 @@ class _BackgroundPanelState extends State<BackgroundPanel> {
               onChangeEnd: (_) => widget.onTransientEnd(),
             ),
           ],
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text('Animate Gradient Motion', style: AppTypography.bodyMedium),
+            value: bg.animatedGradient,
+            onChanged: (v) => widget.onUpdate(bg.copyWith(animatedGradient: v)),
+          ),
+          if (bg.animatedGradient) ...[
+            Row(
+              children: [
+                Text('Gradient Speed', style: AppTypography.bodySmall),
+                const Spacer(),
+                Text(
+                  '${bg.gradientSpeed.toStringAsFixed(1)}×',
+                  style: AppTypography.numericMono,
+                ),
+              ],
+            ),
+            Slider(
+              value: bg.gradientSpeed,
+              min: 0.2,
+              max: 3.0,
+              onChanged: (v) => widget.onUpdate(
+                bg.copyWith(gradientSpeed: v),
+                transient: true,
+              ),
+              onChangeEnd: (_) => widget.onTransientEnd(),
+            ),
+          ],
         ] else if (bg.type == BackgroundType.image) ...[
           ElevatedButton.icon(
             onPressed: _picking ? null : _pickImage,
@@ -463,6 +492,54 @@ class _BackgroundPanelState extends State<BackgroundPanel> {
               onChangeEnd: (_) => widget.onTransientEnd(),
             ),
           ],
+        ],
+        const Divider(height: 22),
+        Text('PATTERN / TEXTURE OVERLAY', style: AppTypography.labelSmall),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: BackgroundPatternType.values.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, idx) {
+              final pt = BackgroundPatternType.values[idx];
+              final sel = bg.patternType == pt;
+              return ChoiceChip(
+                label: Text(pt.label),
+                selected: sel,
+                onSelected: (_) {
+                  Haptics.selection();
+                  widget.onUpdate(bg.copyWith(patternType: pt));
+                },
+                selectedColor: AppColors.primary.withValues(alpha: 0.2),
+                backgroundColor: AppColors.surfaceElevated,
+              );
+            },
+          ),
+        ),
+        if (bg.patternType != BackgroundPatternType.none) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text('Pattern Opacity', style: AppTypography.bodySmall),
+              const Spacer(),
+              Text(
+                '${(bg.patternOpacity * 100).round()}%',
+                style: AppTypography.numericMono,
+              ),
+            ],
+          ),
+          Slider(
+            value: bg.patternOpacity,
+            min: 0.02,
+            max: 0.7,
+            onChanged: (v) => widget.onUpdate(
+              bg.copyWith(patternOpacity: v),
+              transient: true,
+            ),
+            onChangeEnd: (_) => widget.onTransientEnd(),
+          ),
         ],
       ],
     );

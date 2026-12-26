@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:path/path.dart' as p;
 import 'package:typemotion/data/asset_manager.dart';
+import 'package:typemotion/domain/engine/svg_validator.dart';
 import 'package:typemotion/domain/models/export_config.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/platform/frame_rasterizer.dart';
@@ -36,9 +37,11 @@ class PngExportService {
     final finalPath = p.join(exportsDir.path, fileName);
 
     Map<String, ui.Image> images = {};
+    Map<String, CachedSvgPicture> svgs = {};
     try {
       onProgress(0.2, 'Rendering high-res still frame...');
       images = await FrameRasterizer.loadProjectImages(project);
+      svgs = await FrameRasterizer.loadProjectSvgs(project);
       if (token.isCancelled) throw const ExportCancelledException();
 
       final pngBytes = await FrameRasterizer.renderFramePng(
@@ -48,6 +51,8 @@ class PngExportService {
         width: targetW,
         height: targetH,
         loadedImages: images,
+        loadedSvgs: svgs,
+        transparentBackground: config.transparentBackground,
       );
       if (token.isCancelled) throw const ExportCancelledException();
 
@@ -89,6 +94,7 @@ class PngExportService {
       rethrow;
     } finally {
       FrameRasterizer.disposeImages(images);
+      FrameRasterizer.disposeSvgs(svgs);
     }
   }
 }

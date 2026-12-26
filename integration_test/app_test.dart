@@ -8,7 +8,11 @@ import 'package:typemotion/data/local_database.dart';
 import 'package:typemotion/data/project_repository.dart';
 import 'package:typemotion/domain/models/animation_preset.dart';
 import 'package:typemotion/domain/models/background_config.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
+import 'package:typemotion/domain/models/effect_item.dart';
 import 'package:typemotion/domain/models/export_config.dart';
+import 'package:typemotion/domain/models/keyframe.dart';
+import 'package:typemotion/domain/models/mask_config.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/domain/models/text_layer.dart';
 import 'package:typemotion/domain/models/timing_config.dart';
@@ -61,25 +65,77 @@ void main() {
       updatedAt: now,
       width: 1080,
       height: 1920,
-      layers: const [
-        TextLayer(
-          id: 'l1',
-          text: 'TYPEMOTION\nLIVE EXPORT',
-          fontFamily: 'Syne',
-          fontSize: 84,
-          fontWeight: 700,
-          colorValue: 0xFFFFFFFF,
+      nodes: [
+        const CompositionLayer(
+          id: 'shape_bg',
+          name: 'Accent Star',
+          type: LayerType.shape,
+          x: 0.5,
+          y: 0.25,
+          width: 0.25,
+          height: 0.16,
+          zIndex: 0,
+          endTimeSec: 2.0,
+          shapeData: ShapeLayerData(kind: ShapeKind.star),
+          tracks: [
+            PropertyTrack(
+              property: AnimatableProperty.rotationDeg,
+              keyframes: [
+                Keyframe(id: 'k1', timeSec: 0.0, value: 0.0),
+                Keyframe(id: 'k2', timeSec: 2.0, value: 180.0),
+              ],
+            ),
+          ],
+          effects: [
+            EffectItem(id: 'fx1', type: EffectType.glow, intensity: 0.8),
+          ],
+        ),
+        const CompositionLayer(
+          id: 'svg_emblem',
+          name: 'Spark',
+          type: LayerType.svg,
+          x: 0.5,
+          y: 0.78,
+          width: 0.22,
+          height: 0.14,
+          zIndex: 1,
+          endTimeSec: 2.0,
+          svgData: SvgLayerData(builtinId: 'spark_badge'),
+        ),
+        CompositionLayer.fromTextLayer(
+          const TextLayer(
+            id: 'l1',
+            text: 'TYPEMOTION\nLIVE EXPORT',
+            fontFamily: 'Syne',
+            fontSize: 84,
+            fontWeight: 700,
+            colorValue: 0xFFFFFFFF,
+            extrusionEnabled: true,
+            extrusionDepth: 8,
+          ),
+          zIndex: 2,
+          animation: const AnimationConfig(
+            entranceId: 'word_stagger',
+            exitId: 'fade_out',
+            continuousId: 'floating',
+            easing: EasingType.cubic,
+          ),
+          endTimeSec: 2.0,
+          entranceDurationSec: 0.7,
+          exitDurationSec: 0.5,
+        ).copyWith(
+          mask: const MaskConfig(
+            type: MaskShapeType.rectangle,
+            width: 0.95,
+            height: 0.95,
+          ),
         ),
       ],
-      animation: const AnimationConfig(
-        entranceId: 'word_stagger',
-        exitId: 'fade_out',
-        continuousId: 'floating',
-        easing: EasingType.cubic,
-      ),
       background: const BackgroundConfig(
         type: BackgroundType.linearGradient,
         gradientColors: [0xFF140F2D, 0xFF4C1D95, 0xFF09090F],
+        animatedGradient: true,
+        patternType: BackgroundPatternType.grid,
       ),
       timing: const TimingConfig(
         totalDurationSec: 2.0,

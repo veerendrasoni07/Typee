@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:typemotion/data/asset_manager.dart';
+import 'package:typemotion/domain/engine/svg_validator.dart';
 import 'package:typemotion/domain/models/export_config.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/platform/frame_rasterizer.dart';
@@ -59,12 +60,14 @@ class GifExportService {
         : (config.quality == ExportQuality.high ? 8 : 14);
 
     Map<String, ui.Image> images = {};
+    Map<String, CachedSvgPicture> svgs = {};
     Isolate? workerIsolate;
     ReceivePort? receivePort;
 
     try {
       onProgress(0.02, 'Preparing GIF pipeline...');
       images = await FrameRasterizer.loadProjectImages(project);
+      svgs = await FrameRasterizer.loadProjectSvgs(project);
       if (token.isCancelled) throw const ExportCancelledException();
 
       receivePort = ReceivePort();
@@ -111,6 +114,7 @@ class GifExportService {
           width: targetW,
           height: targetH,
           loadedImages: images,
+          loadedSvgs: svgs,
         );
         if (token.isCancelled) throw const ExportCancelledException();
 
@@ -175,6 +179,7 @@ class GifExportService {
       workerIsolate?.kill(priority: Isolate.immediate);
       receivePort?.close();
       FrameRasterizer.disposeImages(images);
+      FrameRasterizer.disposeSvgs(svgs);
     }
   }
 

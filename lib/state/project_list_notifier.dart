@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:typemotion/domain/models/animation_preset.dart';
 import 'package:typemotion/domain/models/background_config.dart';
+import 'package:typemotion/domain/models/composition_layer.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/domain/models/template_item.dart';
 import 'package:typemotion/domain/models/text_layer.dart';
@@ -63,6 +64,17 @@ class ProjectListNotifier extends AsyncNotifier<List<Project>> {
     final repo = ref.read(projectRepositoryProvider);
     final now = DateTime.now();
     final safeName = await _uniqueName(template.name);
+    final normTiming = template.timing.normalized();
+
+    final primaryNode = CompositionLayer.fromTextLayer(
+      template.textLayer,
+      zIndex: template.extraNodes.length,
+      animation: template.animation,
+      endTimeSec: normTiming.totalDurationSec,
+      entranceDurationSec: normTiming.entranceDurationSec,
+      exitDurationSec: normTiming.exitDurationSec,
+      delaySec: normTiming.delaySec,
+    );
 
     final project = Project(
       id: _uuid.v4(),
@@ -71,10 +83,10 @@ class ProjectListNotifier extends AsyncNotifier<List<Project>> {
       updatedAt: now,
       width: template.width,
       height: template.height,
-      layers: [template.textLayer],
+      nodes: [...template.extraNodes, primaryNode],
       animation: template.animation,
       background: template.background,
-      timing: template.timing.normalized(),
+      timing: normTiming,
       templateId: template.id,
     );
 

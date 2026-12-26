@@ -2,8 +2,8 @@ class AppConstants {
   AppConstants._();
 
   static const String appName = 'TypeMotion';
-  static const String appVersion = '1.0.0';
-  static const int currentProjectSchemaVersion = 1;
+  static const String appVersion = '2.0.0';
+  static const int currentProjectSchemaVersion = 2;
   static const int maxUndoHistory = 40;
   static const int autosaveDebounceMs = 900;
 

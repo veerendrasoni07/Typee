@@ -36,4 +36,7 @@ All fonts are bundled locally inside `assets/fonts/` for 100% offline rendering 
 | `image` | Streaming animated GIF quantization & encoding in Dart Isolate | MIT |
 | `intl` | Date formatting | BSD-3-Clause |
 | `video_player` | In-app playback verification of exported MP4 files | BSD-3-Clause |
+| `flutter_svg` | Offline vector SVG parsing & Canvas picture rendering | MIT |
+| `file_picker` | Scoped Android local `.svg` document picker | MIT |
+| `xml` | SVG XML sanitization and validation | MIT |
 | `cupertino_icons` | Icon assets | MIT |

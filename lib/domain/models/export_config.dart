@@ -34,6 +34,7 @@ class ExportConfig {
   final ExportQuality quality;
   final int fps;
   final double stillTimestampSec;
+  final bool transparentBackground;
 
   const ExportConfig({
     this.format = ExportFormat.mp4,
@@ -41,6 +42,7 @@ class ExportConfig {
     this.quality = ExportQuality.high,
     this.fps = 30,
     this.stillTimestampSec = 1.5,
+    this.transparentBackground = false,
   });
 
   /// Computes even output dimensions matching the project aspect ratio.
@@ -98,6 +100,7 @@ class ExportConfig {
     ExportQuality? quality,
     int? fps,
     double? stillTimestampSec,
+    bool? transparentBackground,
   }) {
     return ExportConfig(
       format: format ?? this.format,
@@ -105,6 +108,8 @@ class ExportConfig {
       quality: quality ?? this.quality,
       fps: fps ?? this.fps,
       stillTimestampSec: stillTimestampSec ?? this.stillTimestampSec,
+      transparentBackground:
+          transparentBackground ?? this.transparentBackground,
     );
   }
 }

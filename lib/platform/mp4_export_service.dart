@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:path/path.dart' as p;
 import 'package:typemotion/data/asset_manager.dart';
+import 'package:typemotion/domain/engine/svg_validator.dart';
 import 'package:typemotion/domain/models/export_config.dart';
 import 'package:typemotion/domain/models/project.dart';
 import 'package:typemotion/platform/frame_rasterizer.dart';
@@ -85,11 +86,13 @@ class Mp4ExportService {
     final bitrate = (baseBitrate * config.quality.factor).round();
 
     Map<String, ui.Image> images = {};
+    Map<String, CachedSvgPicture> svgs = {};
     bool encoderStarted = false;
 
     try {
       onProgress(0.02, 'Preparing composition...');
       images = await FrameRasterizer.loadProjectImages(project);
+      svgs = await FrameRasterizer.loadProjectSvgs(project);
       if (token.isCancelled) throw const ExportCancelledException();
 
       onProgress(0.05, 'Initializing H.264 encoder...');
@@ -112,6 +115,7 @@ class Mp4ExportService {
           width: targetW,
           height: targetH,
           loadedImages: images,
+          loadedSvgs: svgs,
         );
 
         if (token.isCancelled) throw const ExportCancelledException();
@@ -182,6 +186,7 @@ class Mp4ExportService {
       rethrow;
     } finally {
       FrameRasterizer.disposeImages(images);
+      FrameRasterizer.disposeSvgs(svgs);
     }
   }
 }
